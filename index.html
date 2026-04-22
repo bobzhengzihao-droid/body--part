@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>🎓 身体部位英语 · 指一指 学单词</title>
+    <!-- 五彩纸屑库 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1" crossorigin="anonymous"></script>
+    <!-- MediaPipe Holistic -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Segoe UI', 'Quicksand', system-ui, sans-serif;
+            background: linear-gradient(135deg, #2b5a7a 0%, #1e3e58 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            touch-action: manipulation;
+        }
+        .game-container {
+            max-width: 800px;      /* 增大宽度，适合电子白板 */
+            width: 100%;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 215, 100, 0.5);
+            padding: 20px 20px 24px;
+            border: 2.5px solid #ffdb8e;
+        }
+        h1 {
+            text-align: center;
+            font-size: clamp(2rem, 8vw, 2.4rem);
+            font-weight: 700;
+            color: #f9eec1;
+            text-shadow: 2px 2px 0 #1e3e58;
+            margin: -4px 0 8px;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        h1 span {
+            background: #ffd966;
+            color: #1e3e58;
+            font-size: 1.1rem;
+            padding: 3px 14px;
+            border-radius: 30px;
+            text-shadow: none;
+            box-shadow: inset 0 1px 3px #fff9e6, 0 3px 0 #a65d2c;
+        }
+        .word-display {
+            background: #fff9e8;
+            border-radius: 60px;
+            padding: 12px 20px;
+            margin: 6px 0 16px;
+            text-align: center;
+            border: 3.5px solid #ffb347;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.03), 0 6px 0 #a65d2c;
+        }
+        .current-word {
+            font-size: clamp(3.5rem, 15vw, 4.5rem);
+            font-weight: 800;
+            color: #1e3e58;
+            text-transform: lowercase;
+            letter-spacing: 3px;
+            text-shadow: 2px 2px 0 #ffe49e;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+        .camera-area {
+            position: relative;
+            width: 100%;
+            border-radius: 36px;
+            overflow: hidden;
+            box-shadow: 0 9px 0 #1e3e58, 0 8px 16px rgba(0,0,0,0.25);
+            background: #2c3e50;
+            margin-bottom: 12px;
+            aspect-ratio: 4 / 3;
+            border: 4px solid #ffc857;
+        }
+        #video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            background: #1e3e58;
+        }
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transform: scaleX(-1);
+            pointer-events: none;
+        }
+        .info-panel {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: #e4f0fa;
+            border-radius: 50px;
+            padding: 8px 24px;
+            margin: 8px 0 8px;
+            border: 2px solid #2b5a7a;
+            font-size: 1.1rem;
+            box-shadow: inset 0 1px 4px #bdd6e8;
+            gap: 10px;
+        }
+        .hand-status {
+            background: #1e3e58;
+            color: #ffecb3;
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            box-shadow: inset 0 1px 2px #5f8db5, 0 4px 0 #0f2a3b;
+            white-space: nowrap;
+        }
+        .next-hint {
+            font-size: 1rem;
+            color: #1e3e58;
+            font-weight: 600;
+            background: #cbe0fe;
+            padding: 5px 18px;
+            border-radius: 40px;
+            white-space: nowrap;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        button {
+            background: #ffde9e;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #1e3e58;
+            box-shadow: 0 5px 0 #b47d2c, 0 2px 5px rgba(0,0,0,0.1);
+            border: 2px solid #fff3cf;
+            cursor: pointer;
+            transition: all 0.05s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #b47d2c;
+        }
+        .debug-note {
+            color: #2a4b3c;
+            margin-top: 8px;
+            font-size: 0.9rem;
+            text-align: center;
+            background: #d9eeda;
+            border-radius: 30px;
+            padding: 6px 12px;
+            display: inline-block;
+            font-weight: 500;
+        }
+        .footer {
+            display: flex;
+            justify-content: center;
+        }
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            background: #1e3e58dd;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-size: 1.2rem;
+            z-index: 10;
+            backdrop-filter: blur(2px);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        /* 激活摄像头的交互层 */
+        .overlay-message {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+        .message-box {
+            background: white;
+            padding: 32px 48px;
+            border-radius: 60px;
+            text-align: center;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.3);
+            max-width: 360px;
+            border: 4px solid #ffb347;
+        }
+        .message-box button {
+            margin-top: 20px;
+            width: 100%;
+            font-size: 1.3rem;
+            padding: 12px;
+        }
+        @media (max-width: 600px) {
+            .game-container { padding: 14px; }
+            .hand-status, .next-hint { font-size: 0.9rem; padding: 4px 14px; }
+            button { padding: 8px 18px; font-size: 1rem; }
+            .current-word { font-size: 3rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>🔍 身体侦探 <span>指一指</span></h1>
+    <div class="word-display">
+        <div class="current-word" id="currentWordLabel">nose</div>
+    </div>
+    <div class="camera-area">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div id="loadingMessage" class="loading">⏳ 加载模型中...</div>
+    </div>
+    <div class="info-panel">
+        <span class="hand-status" id="handStatusText">👋 等待手势</span>
+        <span class="next-hint" id="nextWordHint">🎲 随机单词</span>
+    </div>
+    <div class="controls">
+        <button id="nextWordBtn">⏭ 换一个</button>
+        <button id="speakWordBtn">🔊 听发音</button>
+    </div>
+    <div class="footer">
+        <div class="debug-note" id="debugInfo">🎯 用手指精准指向单词部位！</div>
+    </div>
+</div>
+
+<!-- 强制激活层：用户必须点击才能请求摄像头 -->
+<div id="activationOverlay" class="overlay-message">
+    <div class="message-box">
+        <h3>🎥 需要摄像头权限</h3>
+        <p>点击下方按钮，允许使用摄像头</p>
+        <button id="activateCameraBtn">启用摄像头</button>
+    </div>
+</div>
+
+<script>
+    (function(){
+        "use strict";
+
+        // ---------- 单词库 ----------
+        const WORD_LIST = [
+            'face', 'left eye', 'right eye', 'left ear', 'right ear', 
+            'nose', 'mouth', 'head', 'left leg', 'right leg', 
+            'left foot', 'right foot'
+        ];
+        
+        // 提高识别精度：降低阈值，要求更精确指向
+        const DISTANCE_THRESHOLD = 0.065;
+        const SUCCESS_COOLDOWN = 1500;
+
+        let currentWord = WORD_LIST[0];
+        let isCooldown = false;
+        let cooldownTimer = null;
+        
+        const videoEl = document.getElementById('video');
+        const canvasEl = document.getElementById('canvas');
+        const ctx = canvasEl.getContext('2d');
+        const currentWordLabel = document.getElementById('currentWordLabel');
+        const handStatusText = document.getElementById('handStatusText');
+        const nextWordHint = document.getElementById('nextWordHint');
+        const debugInfo = document.getElementById('debugInfo');
+        const loadingMsg = document.getElementById('loadingMessage');
+        const overlay = document.getElementById('activationOverlay');
+        const activateBtn = document.getElementById('activateCameraBtn');
+
+        let holistic;
+        let isModelLoaded = false;
+        let cameraActive = false;
+        let audioCtx = null;
+        const synth = window.speechSynthesis;
+
+        // ---------- 随机单词 ----------
+        function pickRandomWord() {
+            const randomIndex = Math.floor(Math.random() * WORD_LIST.length);
+            currentWord = WORD_LIST[randomIndex];
+            currentWordLabel.textContent = currentWord.toLowerCase();
+            nextWordHint.textContent = `🎲 随机模式`;
+        }
+
+        function goToNextWord() {
+            pickRandomWord();
+            debugInfo.textContent = `🎯 新单词: ${currentWord}  指一指它！`;
+        }
+
+        // ---------- 音频 ----------
+        function initAudio() {
+            if (audioCtx) return;
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+        }
+        function unlockAudio() {
+            if (!audioCtx) initAudio();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(e=>{});
+            if (synth) { const u = new SpeechSynthesisUtterance(''); u.volume = 0; synth.speak(u); }
+        }
+        function playSuccessSound() {
+            if (!audioCtx) { initAudio(); if (!audioCtx) return; }
+            if (audioCtx.state === 'suspended') audioCtx.resume().then(actuallyPlaySound).catch(()=>{});
+            else actuallyPlaySound();
+        }
+        function actuallyPlaySound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.value = 1046;
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.12);
+        }
+        function speakCurrentWord() {
+            if (!synth) return;
+            if (synth.speaking) synth.cancel();
+            const utterance = new SpeechSynthesisUtterance(currentWord);
+            utterance.lang = 'en-US'; utterance.rate = 0.9;
+            synth.speak(utterance);
+        }
+        function triggerConfetti() {
+            confetti({ particleCount: 120, spread: 70, origin: { y: 0.6 }, startVelocity: 25 });
+            setTimeout(() => {
+                confetti({ particleCount: 50, spread: 80, origin: { y: 0.5, x: 0.3 } });
+                confetti({ particleCount: 50, spread: 80, origin: { y: 0.5, x: 0.7 } });
+            }, 120);
+        }
+
+        // ---------- 关键点索引 (左右镜像) ----------
+        function getTargetLandmarkIndices(part) {
+            const baseMap = {
+                'face': [10, 152, 108, 337, 299, 67, 297], 'nose': [4], 'mouth': [13, 14, 17, 0, 61, 291], 'head': [10, 152, 108, 337],
+                'left eye': [362, 263, 386, 374, 359, 463], 'right eye': [33, 133, 159, 145, 130, 243],
+                'left ear': [454, 356, 361], 'right ear': [234, 127, 132],
+                'left leg': [26, 28], 'right leg': [25, 27], 'left foot': [28], 'right foot': [27]
+            };
+            return baseMap[part] || [4];
+        }
+
+        function getAveragePointFromLandmarks(landmarks, indices) {
+            if (!landmarks || landmarks.length === 0) return null;
+            let sumX = 0, sumY = 0, sumZ = 0, count = 0;
+            for (let idx of indices) {
+                if (idx < landmarks.length) {
+                    const lm = landmarks[idx];
+                    sumX += lm.x; sumY += lm.y; sumZ += lm.z;
+                    count++;
+                }
+            }
+            return count ? { x: sumX/count, y: sumY/count, z: sumZ/count } : null;
+        }
+
+        function distance2D(p1, p2) { const dx = p1.x - p2.x, dy = p1.y - p2.y; return Math.sqrt(dx*dx + dy*dy); }
+        function getIndexFingerTip(results) {
+            if (results.rightHandLandmarks?.length) return { ...results.rightHandLandmarks[8] };
+            if (results.leftHandLandmarks?.length) return { ...results.leftHandLandmarks[8] };
+            return null;
+        }
+
+        function checkPointing(results) {
+            if (!results) return { isPointing: false, nearestPart: 'none' };
+            const fingerTip = getIndexFingerTip(results);
+            if (!fingerTip) return { isPointing: false, nearestPart: 'no_hand' };
+
+            const part = currentWord;
+            let targetPoint = null;
+            if (part.includes('leg') || part.includes('foot')) {
+                if (results.poseLandmarks) targetPoint = getAveragePointFromLandmarks(results.poseLandmarks, getTargetLandmarkIndices(part));
+            } else {
+                if (results.faceLandmarks) targetPoint = getAveragePointFromLandmarks(results.faceLandmarks, getTargetLandmarkIndices(part));
+            }
+            if (!targetPoint) return { isPointing: false, nearestPart: 'target_missing' };
+            
+            const dist = distance2D(fingerTip, targetPoint);
+            const isPointing = dist < DISTANCE_THRESHOLD;
+            
+            let nearest = 'unknown';
+            if (results.faceLandmarks) {
+                let minDist = Infinity;
+                ['nose','mouth','left eye','right eye','left ear','right ear','face','head'].forEach(p => {
+                    const pt = getAveragePointFromLandmarks(results.faceLandmarks, getTargetLandmarkIndices(p));
+                    if (pt) { const d = distance2D(fingerTip, pt); if (d < minDist) { minDist = d; nearest = p; } }
+                });
+            }
+            if (results.poseLandmarks) {
+                let minDist = nearest === 'unknown' ? Infinity : distance2D(fingerTip, targetPoint);
+                ['left leg','right leg','left foot','right foot'].forEach(p => {
+                    const pt = getAveragePointFromLandmarks(results.poseLandmarks, getTargetLandmarkIndices(p));
+                    if (pt) { const d = distance2D(fingerTip, pt); if (d < minDist) { minDist = d; nearest = p; } }
+                });
+            }
+            return { isPointing, nearestPart: nearest };
+        }
+
+        function handleSuccess() {
+            if (isCooldown) return;
+            playSuccessSound(); triggerConfetti(); speakCurrentWord();
+            debugInfo.textContent = `✅ 太棒了！ ${currentWord} 正确！`;
+            isCooldown = true;
+            if (cooldownTimer) clearTimeout(cooldownTimer);
+            cooldownTimer = setTimeout(() => { isCooldown = false; debugInfo.textContent = `🎯 下一个单词是什么？`; }, SUCCESS_COOLDOWN);
+            goToNextWord();
+        }
+
+        // ---------- 绘制 (极简) ----------
+        function drawLandmarks(results) {
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            if (!results) return;
+            if (results.faceLandmarks) {
+                ctx.fillStyle = '#9bb7d4'; ctx.globalAlpha = 0.25;
+                for (let i = 0; i < results.faceLandmarks.length; i += 12) {
+                    const lm = results.faceLandmarks[i];
+                    ctx.beginPath(); ctx.arc(lm.x * canvasEl.width, lm.y * canvasEl.height, 1.2, 0, 2*Math.PI); ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
+            }
+            if (results.poseLandmarks) {
+                ctx.fillStyle = '#b0b0b0'; ctx.globalAlpha = 0.3;
+                for (let i = 0; i < results.poseLandmarks.length; i+=4) {
+                    const lm = results.poseLandmarks[i];
+                    ctx.beginPath(); ctx.arc(lm.x * canvasEl.width, lm.y * canvasEl.height, 1.8, 0, 2*Math.PI); ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
+            }
+            const drawHand = (landmarks, color) => {
+                if (!landmarks) return;
+                const connections = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20]];
+                ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2.8;
+                connections.forEach(([i,j]) => { const a = landmarks[i], b = landmarks[j]; ctx.moveTo(a.x * canvasEl.width, a.y * canvasEl.height); ctx.lineTo(b.x * canvasEl.width, b.y * canvasEl.height); });
+                ctx.stroke();
+                ctx.fillStyle = color;
+                landmarks.forEach(lm => { ctx.beginPath(); ctx.arc(lm.x * canvasEl.width, lm.y * canvasEl.height, 3.2, 0, 2*Math.PI); ctx.fill(); });
+                if (landmarks[8]) { ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(landmarks[8].x * canvasEl.width, landmarks[8].y * canvasEl.height, 6.5, 0, 2*Math.PI); ctx.fill(); }
+            };
+            if (results.rightHandLandmarks) drawHand(results.rightHandLandmarks, '#2ecc71');
+            if (results.leftHandLandmarks) drawHand(results.leftHandLandmarks, '#5dade2');
+        }
+
+        function onHolisticResults(results) {
+            if (!results) return;
+            if (videoEl.videoWidth && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
+                canvasEl.width = videoEl.videoWidth; canvasEl.height = videoEl.videoHeight;
+            }
+            drawLandmarks(results);
+            loadingMsg.style.display = 'none';
+            const pointingInfo = checkPointing(results);
+            const fingerTip = getIndexFingerTip(results);
+            if (!fingerTip) handStatusText.textContent = '👋 伸出你的手';
+            else {
+                const part = pointingInfo.nearestPart;
+                if (part === 'no_hand' || part === 'none') handStatusText.textContent = '🤚 手指靠近脸部/身体';
+                else handStatusText.textContent = `👉 靠近 ${part}`;
+            }
+            if (!isCooldown && pointingInfo.isPointing) handleSuccess();
+        }
+
+        // ---------- 初始化 MediaPipe ----------
+        function initHolistic() {
+            if (typeof Holistic === 'undefined') { loadingMsg.innerHTML = '❌ 模型加载失败，请刷新'; return false; }
+            try {
+                holistic = new Holistic({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}` });
+                holistic.setOptions({ modelComplexity: 1, smoothLandmarks: true, refineFaceLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+                holistic.onResults(onHolisticResults);
+                isModelLoaded = true;
+                return true;
+            } catch(e) { loadingMsg.innerHTML = '❌ 初始化失败'; return false; }
+        }
+
+        async function startCamera() {
+            if (cameraActive) return true;
+            try {
+                loadingMsg.textContent = '📸 请求摄像头...';
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 800 }, height: { ideal: 600 }, facingMode: 'user' } });
+                videoEl.srcObject = stream;
+                await videoEl.play();
+                cameraActive = true;
+                overlay.style.display = 'none';
+                await new Promise(resolve => { videoEl.onloadedmetadata = resolve; setTimeout(resolve, 800); });
+                canvasEl.width = videoEl.videoWidth || 800; canvasEl.height = videoEl.videoHeight || 600;
+                if (!isModelLoaded && !initHolistic()) return false;
+                loadingMsg.textContent = '🎥 来，指一指单词！';
+                requestAnimationFrame(processFrame);
+                return true;
+            } catch (err) {
+                loadingMsg.innerHTML = '❌ 无法访问摄像头';
+                debugInfo.textContent = '请授予权限并刷新';
+                overlay.style.display = 'flex';
+                return false;
+            }
+        }
+
+        async function processFrame() {
+            if (cameraActive && holistic && isModelLoaded && videoEl.readyState >= 2) {
+                try { await holistic.send({ image: videoEl }); } catch (e) {}
+            }
+            requestAnimationFrame(processFrame);
+        }
+
+        // ---------- 事件绑定 ----------
+        document.getElementById('nextWordBtn').addEventListener('click', (e) => { e.preventDefault(); if (!isCooldown) goToNextWord(); });
+        document.getElementById('speakWordBtn').addEventListener('click', (e) => { e.preventDefault(); speakCurrentWord(); });
+        activateBtn.addEventListener('click', async (e) => { e.preventDefault(); unlockAudio(); await startCamera(); });
+        document.body.addEventListener('click', () => unlockAudio(), { once: false, passive: true });
+
+        // ---------- 启动 ----------
+        window.addEventListener('load', () => {
+            pickRandomWord();
+            if (!initHolistic()) return;
+            // 尝试自动获取权限，若失败则显示交互层
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(stream => { stream.getTracks().forEach(t => t.stop()); startCamera(); })
+                .catch(() => { loadingMsg.textContent = '🔓 点击启用摄像头'; overlay.style.display = 'flex'; });
+            initAudio();
+        });
+
+        window.addEventListener('beforeunload', () => { if (videoEl.srcObject) videoEl.srcObject.getTracks().forEach(t => t.stop()); });
+    })();
+</script>
+</body>
+</html>
